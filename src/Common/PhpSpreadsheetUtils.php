@@ -61,7 +61,7 @@ trait PhpSpreadsheetUtils
         $dataWidth = 1;
         foreach ($sheet->getCellCollection()->getCoordinates() as $coordinate) {
             $cell = $sheet->getCell($coordinate);
-            if ($cell->getValue() === null || $cell->getValue() === '') {
+            if ($cell->getDataType() === DataType::TYPE_NULL) {
                 continue;
             }
             if (preg_match('/^([A-Z]+)\d+$/', $coordinate, $matches)) {
@@ -76,7 +76,7 @@ trait PhpSpreadsheetUtils
                 $value = $cell->getValue();
                 if (is_string($value) && str_starts_with($value, '=')) {
                     $cachedValue = $cell->getOldCalculatedValue();
-                    if ($cachedValue !== null && $cachedValue !== '') {
+                    if ($cachedValue !== null) {
                         $value = $cachedValue;
                     }
                 }
