@@ -107,11 +107,8 @@ jobs:
       - name: Composer install
         run: composer install --no-progress --prefer-dist --optimize-autoloader
 
-      - name: Pin PhpSpreadsheet version
-        run: composer update phpoffice/phpspreadsheet:${{ matrix.phpss }} --no-interaction --no-progress --prefer-dist
-
-      - name: Pin OpenSpout version
-        run: composer update openspout/openspout:${{ matrix.openspout }} --no-interaction --no-progress --prefer-dist
+      - name: Pin PhpSpreadsheet and OpenSpout versions
+        run: composer require --dev "phpoffice/phpspreadsheet:${{ matrix.phpss }}" "openspout/openspout:${{ matrix.openspout }}" --no-interaction --no-progress --prefer-dist
 
       - name: PHPUnit
         run: vendor/bin/phpunit --configuration phpunit.xml.dist
