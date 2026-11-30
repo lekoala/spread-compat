@@ -58,7 +58,16 @@ trait PhpSpreadsheetUtils
     {
         $headers = null;
         $sheet = $spreadsheet->getActiveSheet();
-        $dataWidth = Coordinate::columnIndexFromString($sheet->getHighestDataColumn());
+        $dataWidth = 1;
+        foreach ($sheet->getCellCollection()->getCoordinates() as $coordinate) {
+            $cell = $sheet->getCell($coordinate);
+            if ($cell->getValue() === null || $cell->getValue() === '') {
+                continue;
+            }
+            if (preg_match('/^([A-Z]+)\d+$/', $coordinate, $matches)) {
+                $dataWidth = max($dataWidth, Coordinate::columnIndexFromString($matches[1]));
+            }
+        }
         foreach ($sheet->getRowIterator() as $row) {
             $cellIterator = $row->getCellIterator();
             $cellIterator->setIterateOnlyExistingCells(false);
@@ -66,7 +75,10 @@ trait PhpSpreadsheetUtils
             foreach ($cellIterator as $cell) {
                 $value = $cell->getValue();
                 if (is_string($value) && str_starts_with($value, '=')) {
-                    $value = $cell->getOldCalculatedValue() ?? $value;
+                    $cachedValue = $cell->getOldCalculatedValue();
+                    if ($cachedValue !== null && $cachedValue !== '') {
+                        $value = $cachedValue;
+                    }
                 }
                 $isNumericCell = in_array(
                     $cell->getDataType(),
