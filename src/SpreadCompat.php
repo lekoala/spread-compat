@@ -333,10 +333,20 @@ class SpreadCompat
      */
     public static function excelColumnRange(string $lower = 'A', string $upper = 'ZZ'): Generator
     {
-        ++$upper;
-        for ($i = $lower; $i !== $upper; ++$i) {
-            yield $i;
+        $start = self::columnLettersToIndex($lower);
+        $end = self::columnLettersToIndex($upper);
+        for ($index = $start; $index <= $end; $index++) {
+            yield self::getLetter($index);
         }
+    }
+
+    private static function columnLettersToIndex(string $letters): int
+    {
+        $index = 0;
+        foreach (str_split(strtoupper($letters)) as $char) {
+            $index = $index * 26 + ord($char) - ord('A') + 1;
+        }
+        return $index;
     }
 
     /**

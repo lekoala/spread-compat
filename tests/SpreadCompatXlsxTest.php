@@ -441,8 +441,8 @@ class SpreadCompatXlsxTest extends TestCase
         $arr = iterator_to_array($data);
 
         $firstRow = $arr[0];
-        self::assertEquals('2016-10-14', $firstRow['BirthDate']);
-        self::assertEquals('2025-01-01 10:00:00', $firstRow['Created']);
+        self::assertSame('2016-10-14', $firstRow['BirthDate']->format('Y-m-d'));
+        self::assertSame('2025-01-01 10:00:00', $firstRow['Created']->format('Y-m-d H:i:s'));
         self::assertEquals('10:00:00', $firstRow['BestTime']);
     }
 
@@ -822,18 +822,18 @@ class SpreadCompatXlsxTest extends TestCase
         $arr = iterator_to_array($data);
 
         $firstRow = $arr[0];
-        self::assertEquals('2016-10-14', $firstRow['BirthDate']);
-        self::assertEquals('2025-01-01 10:00:00', $firstRow['Created']);
+        self::assertSame('2016-10-14', $firstRow['BirthDate']->format('Y-m-d'));
+        self::assertSame('2025-01-01 10:00:00', $firstRow['Created']->format('Y-m-d H:i:s'));
         self::assertEquals('10:00:00', $firstRow['BestTime']);
 
         // Test that it works even for silly dates
-        self::assertEquals('1545-01-15', $arr[1]['BirthDate']);
-        self::assertEquals('2955-12-10', $arr[2]['BirthDate']);
-        self::assertEquals('1242-09-16', $arr[3]['BirthDate']);
-        self::assertEquals('1742-09-16', $arr[4]['BirthDate']);
-        self::assertEquals('1900-09-16', $arr[5]['BirthDate']);
-        self::assertEquals('1899-09-16', $arr[6]['BirthDate']);
-        self::assertEquals('4111-09-16', $arr[7]['BirthDate']);
+        self::assertSame('1545-01-15', $arr[1]['BirthDate']->format('Y-m-d'));
+        self::assertSame('2955-12-10', $arr[2]['BirthDate']->format('Y-m-d'));
+        self::assertSame('1242-09-16', $arr[3]['BirthDate']->format('Y-m-d'));
+        self::assertSame('1742-09-16', $arr[4]['BirthDate']->format('Y-m-d'));
+        self::assertSame('1900-09-16', $arr[5]['BirthDate']->format('Y-m-d'));
+        self::assertSame('1899-09-16', $arr[6]['BirthDate']->format('Y-m-d'));
+        self::assertSame('4111-09-16', $arr[7]['BirthDate']->format('Y-m-d'));
         self::assertTrue('' === $arr[8]['BirthDate']); // it has no t attribute so it is simply a string
 
         // Invalid dates are treated as strings
@@ -844,7 +844,7 @@ class SpreadCompatXlsxTest extends TestCase
             if ($r['Surname'] === 'buggy') {
                 continue;
             }
-            self::assertEquals('1899-09-16', $r['BirthDate'], "Failed format $i: " . json_encode($r));
+            self::assertSame('1899-09-16', $r['BirthDate']->format('Y-m-d'), "Failed format $i");
         }
     }
 
@@ -875,11 +875,11 @@ class SpreadCompatXlsxTest extends TestCase
 
         $row1 = [
             "Title" => "My Title",
-            "Date" => "2020-09-24",
+            "Date" => new \DateTimeImmutable('2020-09-24'),
             "Start" => "08:00",
-            "Duration" => "610",
+            "Duration" => 610,
             "Names" => null,
-            "Boolean" => "1",
+            "Boolean" => 1,
             "Extra Title" => null,
         ];
         self::assertEquals($row1, $arr[0]);
@@ -907,22 +907,22 @@ class SpreadCompatXlsxTest extends TestCase
 
         $row1 = [
             "Title" => "My title",
-            "Date" => "2020-09-24",
+            "Date" => new \DateTimeImmutable('2020-09-24'),
             "Start" => "08:00",
-            "Duration" => "610",
+            "Duration" => 610,
             "Names" => null,
-            "Boolean" => "1",
+            "Boolean" => 1,
             "Extra column" => "",
         ];
         self::assertEquals($row1, $arr[0]);
 
         $row3 = [
             "Title" => "",
-            "Date" => "2020-10-07",
+            "Date" => new \DateTimeImmutable('2020-10-07'),
             "Start" => "16:20",
-            "Duration" => "40",
+            "Duration" => 40,
             "Names" => 'smith, john',
-            "Boolean" => "0",
+            "Boolean" => 0,
             "Extra column" => "My title",
         ];
         self::assertEquals($row3, $arr[2]);
@@ -979,4 +979,16 @@ class SpreadCompatXlsxTest extends TestCase
         self::assertEquals('test', $props['creator']);
         unlink($tmpFile);
     }
+    public function testBaresheetKeepsNumericStringsAndNativeNumbers()
+    {
+        $baresheet = new Baresheet();
+        $string = $baresheet->writeString([
+            ['quantity' => '42', 'count' => 42],
+        ]);
+
+        $decoded = iterator_to_array($baresheet->readString($string, assoc: true));
+        self::assertSame('42', $decoded[0]['quantity']);
+        self::assertSame(42, $decoded[0]['count']);
+    }
+
 }

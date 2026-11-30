@@ -108,6 +108,7 @@ class Baresheet extends XlsxAdapter implements StreamWriterInterface
         $this->configure(...$opts);
         $reader = new XlsxReader();
         $reader->assoc = $this->assoc;
+        $reader->stringifyValues = false;
         return $reader->readFile($filename);
     }
 
@@ -156,6 +157,7 @@ class Baresheet extends XlsxAdapter implements StreamWriterInterface
         $writer->freezePane = $this->freezePane;
         $writer->columnFormats = $this->columnFormats;
         $writer->forceText = $this->forceText;
+        $writer->inferNumericStrings = false;
         $writer->meta = $this->buildMeta();
     }
 

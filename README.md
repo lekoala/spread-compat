@@ -97,6 +97,10 @@ when the columns needing text cannot be identified in advance:
 SpreadCompat::output($data, 'contacts', extension: 'xlsx', forceText: true);
 ```
 
+With the Baresheet adapter, PHP types are otherwise preserved: numeric-looking
+strings remain text cells while native integers, floats, booleans and dates keep
+their spreadsheet types. XLSX/ODS reads expose those native values back to PHP.
+
 ## Streaming
 
 Reading and writing already streams row by row: read methods return a `Generator` and write
