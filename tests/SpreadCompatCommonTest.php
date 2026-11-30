@@ -339,10 +339,11 @@ class SpreadCompatCommonTest extends TestCase
             $row = iterator_to_array($adapter->readFile($filename, assoc: true))[0];
 
             $expected = self::canonicalFixtureExpectation();
-            if (in_array($adapterClass, [
+            $cannotDistinguishEmptyCells = in_array($adapterClass, [
                 \LeKoala\SpreadCompat\Xlsx\PhpSpreadsheet::class,
                 \LeKoala\SpreadCompat\Xlsx\Xlswriter::class,
-            ], true)) {
+            ], true);
+            if ($cannotDistinguishEmptyCells) {
                 // These readers cannot distinguish an empty cell from a missing cell.
                 $expected['null'] = null;
             }
@@ -370,8 +371,11 @@ class SpreadCompatCommonTest extends TestCase
             $row = iterator_to_array($adapter->readFile($filename, assoc: true))[0];
 
             $expected = self::canonicalFixtureExpectation();
-            if ($adapterClass === \LeKoala\SpreadCompat\Ods\OpenSpout::class) {
-                // OpenSpout casts the ODS string "false" to boolean true.
+            $openSpoutVersion = (string) \Composer\InstalledVersions::getVersion('openspout/openspout');
+            $hasBooleanFalseBug = $adapterClass === \LeKoala\SpreadCompat\Ods\OpenSpout::class
+                && version_compare($openSpoutVersion, '5.11.0', '<');
+            if ($hasBooleanFalseBug) {
+                // OpenSpout before 5.11 casts the ODS string "false" to boolean true.
                 $expected['false'] = '1';
             }
             self::assertSame($expected, $row);

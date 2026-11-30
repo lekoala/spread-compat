@@ -119,7 +119,7 @@ spreadsheet types (`inferNumericStrings` remains disabled).
 
 Some low-level engine limitations remain visible at the edges. PhpSpreadsheet
 and xlswriter cannot always distinguish an empty cell from a missing cell and
-may return `null` where other adapters return an empty string. OpenSpout's ODS reader
+may return `null` where other adapters return an empty string. OpenSpout's ODS reader before 5.11
 incorrectly decodes `office:boolean-value="false"` as `true`. Padding and
 reconstruction of absent trailing cells can also vary slightly by adapter.
 The boolean and empty-cell divergences are covered explicitly by the contract
