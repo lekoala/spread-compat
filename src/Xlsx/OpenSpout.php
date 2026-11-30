@@ -54,8 +54,8 @@ class OpenSpout extends XlsxAdapter
         $optionsClass = new \ReflectionClass(\OpenSpout\Writer\XLSX\Options::class);
 
         // OpenSpout v5: readonly Options with a Properties value object.
-        // ReflectionClass::isReadOnly only exists as of PHP 8.2, so guard the call.
-        $isReadOnlyClass = method_exists($optionsClass, 'isReadOnly') && $optionsClass->isReadOnly();
+        // ReflectionClass::isReadOnly only exists as of PHP 8.2.
+        $isReadOnlyClass = PHP_VERSION_ID >= 80200 && $optionsClass->isReadOnly();
         if ($isReadOnlyClass && class_exists(Properties::class)) {
             $creator = $this->creator ?? 'OpenSpout';
             $options = new \OpenSpout\Writer\XLSX\Options(
