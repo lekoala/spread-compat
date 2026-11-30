@@ -13,7 +13,7 @@ Ideally, importing single sheets of csv, excel or ods should be just a matter of
 
 ## Supported packages
 
-**Baresheet (recommended/default):** the reference adapter for Spread Compat. Fast, memory-efficient CSV, XLSX and ODS import/export with streaming support and a consistent API across all three formats. It covers the typical single-sheet import/export use cases Spread Compat is designed for.
+**Baresheet 1.x (recommended/default):** the reference adapter for Spread Compat. Fast, memory-efficient CSV, XLSX and ODS import/export with streaming support and a consistent API across all three formats. It covers the typical single-sheet import/export use cases Spread Compat is designed for. Baresheet 0.9 remains accepted during the transition.
 [https://github.com/lekoala/baresheet](https://github.com/lekoala/baresheet)
 
 Xlswriter: specialized XLSX performance option backed by the C extension. Particularly useful when maximum XLSX write performance is required.
