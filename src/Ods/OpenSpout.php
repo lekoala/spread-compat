@@ -28,7 +28,7 @@ class OpenSpout extends OdsAdapter
         $reader->open($filename);
         foreach ($reader->getSheetIterator() as $sheet) {
             foreach ($sheet->getRowIterator() as $row) {
-                $data = $row->toArray();
+                $data = $this->canonicalizeRow($row->toArray());
                 if ($this->assoc) {
                     if (empty($headers)) {
                         $headers = $data;

@@ -38,12 +38,49 @@ class Simple extends XlsxAdapter
         }
         $headers = null;
 
-        /** @var iterable<array<string>> $rows */
-        $rows = $xlsx->readRows();
-        foreach ($rows as $r) {
+        /** @var iterable<array<array<string, mixed>>> $rows */
+        $rows = $xlsx->readRowsEx();
+        foreach ($rows as $cells) {
+            $r = [];
+            foreach ($cells as $cell) {
+                $value = $cell['value'] ?? '';
+                $formatValue = $cell['format'] ?? '';
+                $format = is_string($formatValue) ? strtolower(str_replace('\\', '', $formatValue)) : '';
+                if (($cell['type'] ?? '') === 'n' && is_string($value)) {
+                    if (
+                        preg_match('/^\[(h|hh|m|mm|s|ss)]/i', $format)
+                        && preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', $value)
+                    ) {
+                        // SimpleXLSX formats duration serials on the Excel epoch.
+                        // Convert the displayed timestamp back to elapsed seconds.
+                        $timestamp = strtotime($value . ' UTC');
+                        if ($timestamp !== false) {
+                            $elapsed = $timestamp + 2_209_161_600;
+                            $hours = intdiv($elapsed, 3600);
+                            $minutes = intdiv($elapsed % 3600, 60);
+                            $seconds = $elapsed % 60;
+                            $value = \LeKoala\Baresheet\Spread::formatDurationComponents(
+                                false,
+                                $hours,
+                                $minutes,
+                                $seconds
+                            );
+                        }
+                    } elseif (
+                        !str_contains($format, 'y') && !str_contains($format, 'd')
+                        && preg_match('/(\d{2}:\d{2}:\d{2})$/', $value, $matches)
+                    ) {
+                        $value = $matches[1];
+                    } elseif (preg_match('/^(\d{4}-\d{2}-\d{2}) 00:00:00$/', $value, $matches)) {
+                        $value = $matches[1];
+                    }
+                }
+                $r[] = $value;
+            }
+            $r = $this->canonicalizeRow($r);
             $empty = !array_filter(
                 $r,
-                static fn (string $value) => $value !== ''
+                static fn ($value) => $value !== null && $value !== ''
             );
             if ($empty) {
                 continue;

@@ -108,7 +108,7 @@ class Baresheet extends XlsxAdapter implements StreamWriterInterface
         $this->configure(...$opts);
         $reader = new XlsxReader();
         $reader->assoc = $this->assoc;
-        $reader->stringifyValues = false;
+        $reader->stringifyValues = true;
         return $reader->readFile($filename);
     }
 

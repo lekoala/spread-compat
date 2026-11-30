@@ -6,12 +6,14 @@ namespace LeKoala\SpreadCompat\Csv;
 
 use LeKoala\SpreadCompat\SpreadInterface;
 use LeKoala\SpreadCompat\Common\Configure;
+use LeKoala\SpreadCompat\Common\CanonicalValues;
 use LeKoala\SpreadCompat\Common\ReadWriteString;
 
 abstract class CsvAdapter implements SpreadInterface
 {
     use Configure;
     use ReadWriteString;
+    use CanonicalValues;
 
     public string $separator = ",";
     public string $enclosure = "\"";

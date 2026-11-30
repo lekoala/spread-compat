@@ -7,12 +7,16 @@ namespace LeKoala\SpreadCompat\Common;
 use Exception;
 use Generator;
 use LeKoala\SpreadCompat\SpreadCompat;
+use LeKoala\Baresheet\Spread as BaresheetSpread;
+use PhpOffice\PhpSpreadsheet\Shared\Date;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Reader\BaseReader;
 use PhpOffice\PhpSpreadsheet\Writer\BaseWriter;
 
 trait PhpSpreadsheetUtils
 {
+    use CanonicalValues;
+
     /** @return array<string, string> */
     protected function getColumnFormats(): array
     {
@@ -39,8 +43,8 @@ trait PhpSpreadsheetUtils
         $class = $this->getReaderClass();
         /** @var \PhpOffice\PhpSpreadsheet\Reader\Xls|\PhpOffice\PhpSpreadsheet\Reader\Xlsx $reader */
         $reader = new ($class);
-        // We are only interested in cell data
-        $reader->setReadDataOnly(true);
+        // Number formats are needed to recognize date and time cells.
+        $reader->setReadDataOnly(false);
         return $reader;
     }
 
@@ -56,8 +60,28 @@ trait PhpSpreadsheetUtils
             $cellIterator->setIterateOnlyExistingCells(false);
             $data = [];
             foreach ($cellIterator as $cell) {
-                $v = $cell->getValue();
-                $data[] = $v;
+                $value = $cell->getValue();
+                if (is_string($value) && str_starts_with($value, '=')) {
+                    $value = $cell->getCalculatedValue();
+                }
+                if (is_numeric($value)) {
+                    $serial = (float) $value;
+                    $formatCode = (string) $cell->getStyle()->getNumberFormat()->getFormatCode();
+                    if (self::isDurationFormatCode($formatCode)) {
+                        $value = self::excelSerialToDurationString($serial);
+                    } elseif (Date::isDateTime($cell, $value)) {
+                        if ($serial >= 0.0 && $serial < 1.0) {
+                            $value = BaresheetSpread::excelTimeToString($serial);
+                        } else {
+                            $value = Date::excelToDateTimeObject($serial);
+                        }
+                    }
+                }
+                $data[] = $value;
+            }
+            $data = $this->canonicalizeRow($data);
+            while ($data !== [] && end($data) === null) {
+                array_pop($data);
             }
             $empty = !array_filter(
                 $data,
@@ -71,10 +95,38 @@ trait PhpSpreadsheetUtils
                     $headers = $data;
                     continue;
                 }
-                $data = array_combine($headers, $data);
+                $width = count($headers);
+                $data = array_combine(
+                    $headers,
+                    array_slice(array_pad($data, $width, null), 0, $width)
+                );
             }
             yield $data;
         }
+    }
+
+
+    private static function isDurationFormatCode(string $formatCode): bool
+    {
+        return preg_match('/^(\[hh?](:mm(:ss)?)?|\[mm?](:ss)?|\[ss?])$/i', $formatCode) === 1;
+    }
+
+    private static function excelSerialToDurationString(float $serial): string
+    {
+        $microseconds = (int) round(abs($serial) * 86_400 * 1_000_000);
+        $hours = intdiv($microseconds, 3_600_000_000);
+        $microseconds %= 3_600_000_000;
+        $minutes = intdiv($microseconds, 60_000_000);
+        $microseconds %= 60_000_000;
+        $seconds = intdiv($microseconds, 1_000_000);
+        $microsecond = $microseconds % 1_000_000;
+        return BaresheetSpread::formatDurationComponents(
+            $serial < 0.0,
+            $hours,
+            $minutes,
+            $seconds,
+            $microsecond
+        );
     }
 
     /**

@@ -16,7 +16,7 @@ class Baresheet extends OdsAdapter implements StreamWriterInterface
         $this->configure(...$opts);
         $reader = new OdsReader();
         $reader->assoc = $this->assoc;
-        $reader->stringifyValues = false;
+        $reader->stringifyValues = true;
         return $reader->readFile($filename);
     }
 
