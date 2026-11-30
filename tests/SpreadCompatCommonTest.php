@@ -311,6 +311,7 @@ class SpreadCompatCommonTest extends TestCase
             default => throw new \InvalidArgumentException("Unsupported extension $ext"),
         };
         $reader->assoc = true;
+        $reader->stringifyValues = false;
         return $reader;
     }
 

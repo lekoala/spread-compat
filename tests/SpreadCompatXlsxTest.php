@@ -441,8 +441,8 @@ class SpreadCompatXlsxTest extends TestCase
         $arr = iterator_to_array($data);
 
         $firstRow = $arr[0];
-        self::assertSame('2016-10-14', $firstRow['BirthDate']->format('Y-m-d'));
-        self::assertSame('2025-01-01 10:00:00', $firstRow['Created']->format('Y-m-d H:i:s'));
+        self::assertEquals('2016-10-14', $firstRow['BirthDate']);
+        self::assertEquals('2025-01-01 10:00:00', $firstRow['Created']);
         self::assertEquals('10:00:00', $firstRow['BestTime']);
     }
 
