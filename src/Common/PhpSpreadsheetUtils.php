@@ -8,6 +8,8 @@ use Exception;
 use Generator;
 use LeKoala\SpreadCompat\SpreadCompat;
 use LeKoala\Baresheet\Spread as BaresheetSpread;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Shared\Date;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Reader\BaseReader;
@@ -55,16 +57,23 @@ trait PhpSpreadsheetUtils
     protected function readSpreadsheet(Spreadsheet $spreadsheet): Generator
     {
         $headers = null;
-        foreach ($spreadsheet->getActiveSheet()->getRowIterator() as $row) {
+        $sheet = $spreadsheet->getActiveSheet();
+        $dataWidth = Coordinate::columnIndexFromString($sheet->getHighestDataColumn());
+        foreach ($sheet->getRowIterator() as $row) {
             $cellIterator = $row->getCellIterator();
             $cellIterator->setIterateOnlyExistingCells(false);
             $data = [];
             foreach ($cellIterator as $cell) {
                 $value = $cell->getValue();
                 if (is_string($value) && str_starts_with($value, '=')) {
-                    $value = $cell->getCalculatedValue();
+                    $value = $cell->getOldCalculatedValue() ?? $value;
                 }
-                if (is_numeric($value)) {
+                $isNumericCell = in_array(
+                    $cell->getDataType(),
+                    [DataType::TYPE_NUMERIC, DataType::TYPE_FORMULA],
+                    true
+                );
+                if ($isNumericCell && is_numeric($value)) {
                     $serial = (float) $value;
                     $formatCode = (string) $cell->getStyle()->getNumberFormat()->getFormatCode();
                     if (self::isDurationFormatCode($formatCode)) {
@@ -79,10 +88,7 @@ trait PhpSpreadsheetUtils
                 }
                 $data[] = $value;
             }
-            $data = $this->canonicalizeRow($data);
-            while ($data !== [] && end($data) === null) {
-                array_pop($data);
-            }
+            $data = array_slice($this->canonicalizeRow($data), 0, $dataWidth);
             $empty = !array_filter(
                 $data,
                 static fn ($value) => $value !== null && $value !== ''

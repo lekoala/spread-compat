@@ -308,6 +308,53 @@ class SpreadCompatXlsxTest extends TestCase
         self::assertEquals($data, $arr, "Data written by PhpSpreadsheet should be read back unchanged");
     }
 
+    public function testPhpSpreadsheetPreservesBlankHeadersTextAndCachedFormulas(): void
+    {
+        $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setCellValue('A1', 'name');
+        $sheet->setCellValue('B1', '');
+        $sheet->setCellValue('A2', 'x');
+        $sheet->setCellValueExplicit(
+            'B2',
+            '00123',
+            \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING
+        );
+        $sheet->getStyle('B2')->getNumberFormat()->setFormatCode('[h]:mm:ss');
+
+        $filename = SpreadCompat::getTempFilename() . '.xlsx';
+        (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet))->save($filename);
+        try {
+            $reader = new PhpSpreadsheet();
+            $rows = iterator_to_array($reader->readFile($filename, assoc: true));
+            self::assertSame([['name' => 'x', '' => '00123']], $rows);
+        } finally {
+            unlink($filename);
+        }
+
+        $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $spreadsheet->getActiveSheet()->setCellValue('A1', '=1+1');
+        $filename = SpreadCompat::getTempFilename() . '.xlsx';
+        (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet))->save($filename);
+        try {
+            $zip = new \ZipArchive();
+            self::assertTrue($zip->open($filename));
+            $xml = $zip->getFromName('xl/worksheets/sheet1.xml');
+            $zip->deleteName('xl/worksheets/sheet1.xml');
+            $zip->addFromString(
+                'xl/worksheets/sheet1.xml',
+                str_replace('<v>2</v>', '<v>5</v>', $xml)
+            );
+            $zip->close();
+
+            $reader = new PhpSpreadsheet();
+            $rows = iterator_to_array($reader->readFile($filename));
+            self::assertSame([['5']], $rows);
+        } finally {
+            unlink($filename);
+        }
+    }
+
     /**
      * Since PhpSpreadsheet 5.0, integers longer than 15 digits are stored as strings
      * by the default value binder, to avoid float precision loss on large identifiers
