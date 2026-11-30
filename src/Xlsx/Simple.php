@@ -55,7 +55,11 @@ class Simple extends XlsxAdapter
                         // Convert the displayed timestamp back to elapsed seconds.
                         $timestamp = strtotime($value . ' UTC');
                         if ($timestamp !== false) {
-                            $elapsed = $timestamp + 2_209_161_600;
+                            // SimpleXLSX does not offset fractional serials below
+                            // one day to the 1899 Excel epoch.
+                            $elapsed = str_starts_with($value, '1970-01-01 ')
+                                ? $timestamp
+                                : $timestamp + 2_209_161_600;
                             $hours = intdiv($elapsed, 3600);
                             $minutes = intdiv($elapsed % 3600, 60);
                             $seconds = $elapsed % 60;

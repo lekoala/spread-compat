@@ -398,6 +398,7 @@ class SpreadCompatCommonTest extends TestCase
             'datetime' => new \DateTimeImmutable('2024-01-15 10:30:00'),
             'time' => new \LeKoala\Baresheet\Value\TimeValue(10, 30),
             'duration' => new \LeKoala\Baresheet\Value\DurationValue(36, 30, 15),
+            'short_duration' => new \LeKoala\Baresheet\Value\DurationValue(1, 30),
         ];
         $writerClass = $extension === 'xlsx'
             ? \LeKoala\SpreadCompat\Xlsx\Baresheet::class
@@ -420,6 +421,7 @@ class SpreadCompatCommonTest extends TestCase
             'datetime' => '2024-01-15 10:30:00',
             'time' => '10:30:00',
             'duration' => '36:30:15',
+            'short_duration' => '1:30:00',
         ];
     }
 
