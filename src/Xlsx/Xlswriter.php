@@ -17,9 +17,10 @@ use Vtiful\Kernel\Excel;
  * a constant memory write mode (constMemory) which streams rows to disk.
  * Reading uses a cursor (one row at a time).
  *
- * Value semantics are normalized to match the other adapters:
- *  - datetime cells are returned as date strings (Y-m-d / H:i:s / Y-m-d H:i:s)
- *  - other cells are returned as-is (typed int/float/string/bool)
+ * Value semantics are normalized to the canonical text contract:
+ *  - datetime cells are returned as date/time strings
+ *  - bracketed time formats are returned as elapsed durations
+ *  - other scalar cells are stringified lazily with the shared canonicalizer
  */
 class Xlswriter extends XlsxAdapter
 {
@@ -41,8 +42,8 @@ class Xlswriter extends XlsxAdapter
         $excel = new Excel(['path' => dirname($filename)]);
         $excel->openFile(basename($filename))->openSheet();
 
-        /** @var array<int,string> $formatCategories */
-        $formatCategories = [];
+        /** @var array<int,array{category:string,format:string}> $formatDefinitions */
+        $formatDefinitions = [];
         $headers = null;
         $width = null;
 
@@ -62,13 +63,34 @@ class Xlswriter extends XlsxAdapter
                     if (!is_int($styleId)) {
                         $styleId = 0;
                     }
-                    if (!isset($formatCategories[$styleId])) {
+                    if (!isset($formatDefinitions[$styleId])) {
                         $format = $excel->getStyleFormat($styleId);
                         $category = $format['category'] ?? null;
-                        $formatCategories[$styleId] = is_string($category) ? $category : 'datetime';
+                        $formatString = $format['format_string'] ?? null;
+                        $formatDefinitions[$styleId] = [
+                            'category' => is_string($category) ? $category : 'datetime',
+                            'format' => is_string($formatString) ? strtolower($formatString) : '',
+                        ];
                     }
-                    if ($formatCategories[$styleId] === 'time') {
-                        $value = gmdate('H:i:s', (int) $value);
+                    $formatDefinition = $formatDefinitions[$styleId];
+                    if ($formatDefinition['category'] === 'time') {
+                        if (str_starts_with($formatDefinition['format'], '[')) {
+                            // DATETIME cells are Unix timestamps derived from the
+                            // Excel serial. Bracketed time formats are elapsed
+                            // durations, so use the delta from the Excel epoch.
+                            $elapsed = (int) $value + 2_209_161_600;
+                            $hours = intdiv($elapsed, 3600);
+                            $minutes = intdiv($elapsed % 3600, 60);
+                            $seconds = $elapsed % 60;
+                            $value = \LeKoala\Baresheet\Spread::formatDurationComponents(
+                                false,
+                                $hours,
+                                $minutes,
+                                $seconds
+                            );
+                        } else {
+                            $value = gmdate('H:i:s', (int) $value);
+                        }
                     } elseif ((int) $value % 86400 === 0) {
                         $value = gmdate('Y-m-d', (int) $value);
                     } else {
@@ -81,6 +103,7 @@ class Xlswriter extends XlsxAdapter
                 // Empty cells are omitted by the reader, restore the gaps
                 $data = array_replace(array_fill(0, max(array_keys($data)) + 1, null), $data);
             }
+            $data = $this->canonicalizeRow($data);
 
             $empty = !array_filter(
                 $data,

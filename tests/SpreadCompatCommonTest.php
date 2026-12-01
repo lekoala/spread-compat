@@ -280,7 +280,7 @@ class SpreadCompatCommonTest extends TestCase
     }
 
     #[DataProvider('baresheetExtensionsProvider')]
-    public function testBaresheetValuesPassThrough(string $ext)
+    public function testCanonicalValuesAcrossFormats(string $ext)
     {
         $data = [
             ['name' => 'null', 'value' => null],
@@ -295,23 +295,134 @@ class SpreadCompatCommonTest extends TestCase
         $string = SpreadCompat::writeString($data, $ext, adapter: SpreadCompat::BARESHEET);
         self::assertNotEmpty($string);
 
-        $facade = iterator_to_array(
+        $rows = iterator_to_array(
             SpreadCompat::readString($string, $ext, adapter: SpreadCompat::BARESHEET, assoc: true)
         );
-        $raw = iterator_to_array($this->rawReader($ext)->readString($string));
 
-        self::assertSame($raw, $facade, "SpreadCompat must not alter Baresheet values for $ext");
+        $expected = [
+            ['name' => 'null', 'value' => ''],
+            ['name' => 'string', 'value' => '123'],
+            ['name' => 'int', 'value' => '123'],
+            ['name' => 'float', 'value' => '12.5'],
+            ['name' => 'bool', 'value' => '1'],
+            ['name' => 'date', 'value' => '2024-01-15'],
+            ['name' => 'datetime', 'value' => '2024-01-15 10:30:00'],
+            ['name' => 'time', 'value' => '10:30:00'],
+        ];
+        self::assertSame($expected, $rows, "SpreadCompat must return canonical values for $ext");
     }
 
-    private function rawReader(string $ext): \LeKoala\Baresheet\ReaderInterface
+    public static function canonicalXlsxAdaptersProvider(): array
     {
-        $reader = match ($ext) {
-            'xlsx' => new \LeKoala\Baresheet\XlsxReader(),
-            'ods' => new \LeKoala\Baresheet\OdsReader(),
-            default => throw new \InvalidArgumentException("Unsupported extension $ext"),
-        };
-        $reader->assoc = true;
-        return $reader;
+        return [
+            'baresheet' => [\LeKoala\SpreadCompat\Xlsx\Baresheet::class],
+            'openspout' => [\LeKoala\SpreadCompat\Xlsx\OpenSpout::class],
+            'phpspreadsheet' => [\LeKoala\SpreadCompat\Xlsx\PhpSpreadsheet::class],
+            'simple' => [\LeKoala\SpreadCompat\Xlsx\Simple::class],
+            'xlswriter' => [\LeKoala\SpreadCompat\Xlsx\Xlswriter::class],
+        ];
+    }
+
+    #[DataProvider('canonicalXlsxAdaptersProvider')]
+    public function testCanonicalValuesAcrossXlsxAdapters(string $adapterClass): void
+    {
+        $xlswriterUnavailable = $adapterClass === \LeKoala\SpreadCompat\Xlsx\Xlswriter::class
+            && !extension_loaded('xlswriter');
+        if (!class_exists($adapterClass) || $xlswriterUnavailable) {
+            self::markTestSkipped("$adapterClass is not available");
+        }
+
+        $filename = $this->createCanonicalFixture('xlsx');
+        try {
+            /** @var \LeKoala\SpreadCompat\SpreadInterface $adapter */
+            $adapter = new $adapterClass();
+            $row = iterator_to_array($adapter->readFile($filename, assoc: true))[0];
+
+            $expected = self::canonicalFixtureExpectation();
+            $cannotDistinguishEmptyCells = in_array($adapterClass, [
+                \LeKoala\SpreadCompat\Xlsx\PhpSpreadsheet::class,
+                \LeKoala\SpreadCompat\Xlsx\Xlswriter::class,
+            ], true);
+            if ($cannotDistinguishEmptyCells) {
+                // These readers cannot distinguish an empty cell from a missing cell.
+                $expected['null'] = null;
+            }
+            self::assertSame($expected, $row);
+        } finally {
+            unlink($filename);
+        }
+    }
+
+    public static function canonicalOdsAdaptersProvider(): array
+    {
+        return [
+            'baresheet' => [\LeKoala\SpreadCompat\Ods\Baresheet::class],
+            'openspout' => [\LeKoala\SpreadCompat\Ods\OpenSpout::class],
+        ];
+    }
+
+    #[DataProvider('canonicalOdsAdaptersProvider')]
+    public function testCanonicalValuesAcrossOdsAdapters(string $adapterClass): void
+    {
+        $filename = $this->createCanonicalFixture('ods');
+        try {
+            /** @var \LeKoala\SpreadCompat\SpreadInterface $adapter */
+            $adapter = new $adapterClass();
+            $row = iterator_to_array($adapter->readFile($filename, assoc: true))[0];
+
+            $expected = self::canonicalFixtureExpectation();
+            $openSpoutVersion = (string) \Composer\InstalledVersions::getVersion('openspout/openspout');
+            $hasBooleanFalseBug = $adapterClass === \LeKoala\SpreadCompat\Ods\OpenSpout::class
+                && version_compare($openSpoutVersion, '5.11.0', '<');
+            if ($hasBooleanFalseBug) {
+                // OpenSpout before 5.11 casts the ODS string "false" to boolean true.
+                $expected['false'] = '1';
+            }
+            self::assertSame($expected, $row);
+        } finally {
+            unlink($filename);
+        }
+    }
+
+    private function createCanonicalFixture(string $extension): string
+    {
+        $filename = SpreadCompat::getTempFilename() . '.' . $extension;
+        $row = [
+            'strnum' => '123',
+            'int' => 123,
+            'float' => 12.5,
+            'true' => true,
+            'false' => false,
+            'null' => null,
+            'date' => new \DateTimeImmutable('2024-01-15'),
+            'datetime' => new \DateTimeImmutable('2024-01-15 10:30:00'),
+            'time' => new \LeKoala\Baresheet\Value\TimeValue(10, 30),
+            'duration' => new \LeKoala\Baresheet\Value\DurationValue(36, 30, 15),
+            'short_duration' => new \LeKoala\Baresheet\Value\DurationValue(1, 30),
+        ];
+        $writerClass = $extension === 'xlsx'
+            ? \LeKoala\SpreadCompat\Xlsx\Baresheet::class
+            : \LeKoala\SpreadCompat\Ods\Baresheet::class;
+        (new $writerClass())->writeFile([$row], $filename, assoc: true);
+        return $filename;
+    }
+
+    /** @return array<string, string|null> */
+    private static function canonicalFixtureExpectation(): array
+    {
+        return [
+            'strnum' => '123',
+            'int' => '123',
+            'float' => '12.5',
+            'true' => '1',
+            'false' => '0',
+            'null' => '',
+            'date' => '2024-01-15',
+            'datetime' => '2024-01-15 10:30:00',
+            'time' => '10:30:00',
+            'duration' => '36:30:15',
+            'short_duration' => '1:30:00',
+        ];
     }
 
     public function testCanSpecifyAdapter()

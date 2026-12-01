@@ -6,12 +6,14 @@ namespace LeKoala\SpreadCompat\Xlsx;
 
 use LeKoala\SpreadCompat\SpreadInterface;
 use LeKoala\SpreadCompat\Common\Configure;
+use LeKoala\SpreadCompat\Common\CanonicalValues;
 use LeKoala\SpreadCompat\Common\ReadWriteString;
 
 abstract class XlsxAdapter implements SpreadInterface
 {
     use Configure;
     use ReadWriteString;
+    use CanonicalValues;
 
     public bool $assoc = false;
     public ?string $creator = null;

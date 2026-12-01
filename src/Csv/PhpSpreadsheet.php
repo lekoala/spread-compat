@@ -48,6 +48,7 @@ class PhpSpreadsheet extends CsvAdapter
             foreach ($cellIterator as $cell) {
                 $data[] = $cell->getValue();
             }
+            $data = $this->canonicalizeRow($data);
             $empty = !array_filter(
                 $data,
                 static fn ($value) => $value !== null && $value !== ''

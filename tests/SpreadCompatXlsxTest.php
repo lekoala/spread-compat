@@ -308,6 +308,53 @@ class SpreadCompatXlsxTest extends TestCase
         self::assertEquals($data, $arr, "Data written by PhpSpreadsheet should be read back unchanged");
     }
 
+    public function testPhpSpreadsheetPreservesBlankHeadersTextAndCachedFormulas(): void
+    {
+        $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setCellValue('A1', 'name');
+        $sheet->setCellValue('B1', '');
+        $sheet->setCellValue('A2', 'x');
+        $sheet->setCellValueExplicit(
+            'B2',
+            '00123',
+            \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING
+        );
+        $sheet->getStyle('B2')->getNumberFormat()->setFormatCode('[h]:mm:ss');
+
+        $filename = SpreadCompat::getTempFilename() . '.xlsx';
+        (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet))->save($filename);
+        try {
+            $reader = new PhpSpreadsheet();
+            $rows = iterator_to_array($reader->readFile($filename, assoc: true));
+            self::assertSame([['name' => 'x', '' => '00123']], $rows);
+        } finally {
+            unlink($filename);
+        }
+
+        $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $spreadsheet->getActiveSheet()->setCellValue('A1', '=1+1');
+        $filename = SpreadCompat::getTempFilename() . '.xlsx';
+        (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet))->save($filename);
+        try {
+            $zip = new \ZipArchive();
+            self::assertTrue($zip->open($filename));
+            $xml = $zip->getFromName('xl/worksheets/sheet1.xml');
+            $zip->deleteName('xl/worksheets/sheet1.xml');
+            $zip->addFromString(
+                'xl/worksheets/sheet1.xml',
+                str_replace('<v>2</v>', '<v>5</v>', $xml)
+            );
+            $zip->close();
+
+            $reader = new PhpSpreadsheet();
+            $rows = iterator_to_array($reader->readFile($filename));
+            self::assertSame([['5']], $rows);
+        } finally {
+            unlink($filename);
+        }
+    }
+
     /**
      * Since PhpSpreadsheet 5.0, integers longer than 15 digits are stored as strings
      * by the default value binder, to avoid float precision loss on large identifiers
@@ -822,18 +869,18 @@ class SpreadCompatXlsxTest extends TestCase
         $arr = iterator_to_array($data);
 
         $firstRow = $arr[0];
-        self::assertEquals('2016-10-14', $firstRow['BirthDate']);
-        self::assertEquals('2025-01-01 10:00:00', $firstRow['Created']);
+        self::assertSame('2016-10-14', $firstRow['BirthDate']);
+        self::assertSame('2025-01-01 10:00:00', $firstRow['Created']);
         self::assertEquals('10:00:00', $firstRow['BestTime']);
 
         // Test that it works even for silly dates
-        self::assertEquals('1545-01-15', $arr[1]['BirthDate']);
-        self::assertEquals('2955-12-10', $arr[2]['BirthDate']);
-        self::assertEquals('1242-09-16', $arr[3]['BirthDate']);
-        self::assertEquals('1742-09-16', $arr[4]['BirthDate']);
-        self::assertEquals('1900-09-16', $arr[5]['BirthDate']);
-        self::assertEquals('1899-09-16', $arr[6]['BirthDate']);
-        self::assertEquals('4111-09-16', $arr[7]['BirthDate']);
+        self::assertSame('1545-01-15', $arr[1]['BirthDate']);
+        self::assertSame('2955-12-10', $arr[2]['BirthDate']);
+        self::assertSame('1242-09-16', $arr[3]['BirthDate']);
+        self::assertSame('1742-09-16', $arr[4]['BirthDate']);
+        self::assertSame('1900-09-16', $arr[5]['BirthDate']);
+        self::assertSame('1899-09-16', $arr[6]['BirthDate']);
+        self::assertSame('4111-09-16', $arr[7]['BirthDate']);
         self::assertTrue('' === $arr[8]['BirthDate']); // it has no t attribute so it is simply a string
 
         // Invalid dates are treated as strings
@@ -844,7 +891,7 @@ class SpreadCompatXlsxTest extends TestCase
             if ($r['Surname'] === 'buggy') {
                 continue;
             }
-            self::assertEquals('1899-09-16', $r['BirthDate'], "Failed format $i: " . json_encode($r));
+            self::assertSame('1899-09-16', $r['BirthDate'], "Failed format $i");
         }
     }
 
@@ -875,14 +922,14 @@ class SpreadCompatXlsxTest extends TestCase
 
         $row1 = [
             "Title" => "My Title",
-            "Date" => "2020-09-24",
+            "Date" => '2020-09-24',
             "Start" => "08:00",
-            "Duration" => "610",
-            "Names" => null,
-            "Boolean" => "1",
-            "Extra Title" => null,
+            "Duration" => '610',
+            "Names" => '',
+            "Boolean" => '1',
+            "Extra Title" => '',
         ];
-        self::assertEquals($row1, $arr[0]);
+        self::assertSame($row1, $arr[0]);
 
         $Native = new Native();
         $Native->assoc = true;
@@ -907,25 +954,25 @@ class SpreadCompatXlsxTest extends TestCase
 
         $row1 = [
             "Title" => "My title",
-            "Date" => "2020-09-24",
+            "Date" => '2020-09-24',
             "Start" => "08:00",
-            "Duration" => "610",
-            "Names" => null,
-            "Boolean" => "1",
+            "Duration" => '610',
+            "Names" => '',
+            "Boolean" => '1',
             "Extra column" => "",
         ];
-        self::assertEquals($row1, $arr[0]);
+        self::assertSame($row1, $arr[0]);
 
         $row3 = [
             "Title" => "",
-            "Date" => "2020-10-07",
+            "Date" => '2020-10-07',
             "Start" => "16:20",
-            "Duration" => "40",
+            "Duration" => '40',
             "Names" => 'smith, john',
-            "Boolean" => "0",
+            "Boolean" => '0',
             "Extra column" => "My title",
         ];
-        self::assertEquals($row3, $arr[2]);
+        self::assertSame($row3, $arr[2]);
     }
 
     public function testConvertTime()
@@ -978,5 +1025,17 @@ class SpreadCompatXlsxTest extends TestCase
         $props = SpreadCompat::excelProperties($tmpFile);
         self::assertEquals('test', $props['creator']);
         unlink($tmpFile);
+    }
+
+    public function testBaresheetKeepsNumericStringsAndCanonicalNumbers()
+    {
+        $baresheet = new Baresheet();
+        $string = $baresheet->writeString([
+            ['quantity' => '42', 'count' => 42],
+        ]);
+
+        $decoded = iterator_to_array($baresheet->readString($string, assoc: true));
+        self::assertSame('42', $decoded[0]['quantity']);
+        self::assertSame('42', $decoded[0]['count']);
     }
 }

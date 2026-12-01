@@ -34,7 +34,7 @@ class OpenSpout extends XlsxAdapter
         $reader->open($filename);
         foreach ($reader->getSheetIterator() as $sheet) {
             foreach ($sheet->getRowIterator() as $row) {
-                $data = $row->toArray();
+                $data = $this->canonicalizeRow($row->toArray());
                 if ($this->assoc) {
                     if (empty($headers)) {
                         $headers = $data;
@@ -54,9 +54,8 @@ class OpenSpout extends XlsxAdapter
         $optionsClass = new \ReflectionClass(\OpenSpout\Writer\XLSX\Options::class);
 
         // OpenSpout v5: readonly Options with a Properties value object.
-        // ReflectionClass::isReadOnly only exists as of PHP 8.2, so guard the call.
-        /** @phpstan-ignore-next-line method_exists always true in PHPStan's reflection stub */
-        $isReadOnlyClass = method_exists($optionsClass, 'isReadOnly') && $optionsClass->isReadOnly();
+        // ReflectionClass::isReadOnly only exists as of PHP 8.2.
+        $isReadOnlyClass = PHP_VERSION_ID >= 80200 && $optionsClass->isReadOnly();
         if ($isReadOnlyClass && class_exists(Properties::class)) {
             $creator = $this->creator ?? 'OpenSpout';
             $options = new \OpenSpout\Writer\XLSX\Options(

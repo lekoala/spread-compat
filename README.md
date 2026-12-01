@@ -13,7 +13,7 @@ Ideally, importing single sheets of csv, excel or ods should be just a matter of
 
 ## Supported packages
 
-**Baresheet (recommended/default):** the reference adapter for Spread Compat. Fast, memory-efficient CSV, XLSX and ODS import/export with streaming support and a consistent API across all three formats. It covers the typical single-sheet import/export use cases Spread Compat is designed for.
+**Baresheet 1.x (recommended/default):** the reference adapter for Spread Compat. Fast, memory-efficient CSV, XLSX and ODS import/export with streaming support and a consistent API across all three formats. It covers the typical single-sheet import/export use cases Spread Compat is designed for.
 [https://github.com/lekoala/baresheet](https://github.com/lekoala/baresheet)
 
 Xlswriter: specialized XLSX performance option backed by the C extension. Particularly useful when maximum XLSX write performance is required.
@@ -96,6 +96,34 @@ when the columns needing text cannot be identified in advance:
 ```php
 SpreadCompat::output($data, 'contacts', extension: 'xlsx', forceText: true);
 ```
+
+Spread Compat normalizes values when reading. Changing the file format or the
+underlying adapter should not require changing application code: recognized
+spreadsheet values are exposed using Baresheet's canonical text representation.
+
+| Decoded value | Canonical representation |
+| --- | --- |
+| Integer `42` | `"42"` |
+| Float `12.5` | `"12.5"` |
+| Boolean `true` / `false` | `"1"` / `"0"` |
+| Date | `"2026-11-30"` |
+| Date and time | `"2026-11-30 15:30:00"` |
+| Time | `"15:30:00"` |
+| Text `"00123"` | `"00123"` |
+
+Normalization is lazy and row by row, so streaming reads are preserved. CSV is
+already text-based and therefore needs no conversion. Writers still respect PHP
+types: with the Baresheet adapter, numeric-looking strings remain text cells
+while native integers, floats, booleans, dates and times are written using their
+spreadsheet types (`inferNumericStrings` remains disabled).
+
+Some low-level engine limitations remain visible at the edges. PhpSpreadsheet
+and xlswriter cannot always distinguish an empty cell from a missing cell and
+may return `null` where other adapters return an empty string. OpenSpout's ODS reader before 5.11
+incorrectly decodes `office:boolean-value="false"` as `true`. Padding and
+reconstruction of absent trailing cells can also vary slightly by adapter.
+The boolean and empty-cell divergences are covered explicitly by the contract
+tests rather than hidden behind adapter-specific application code.
 
 ## Streaming
 

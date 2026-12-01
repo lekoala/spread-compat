@@ -140,4 +140,16 @@ class SpreadCompatOdsTest extends TestCase
         self::assertEquals('john', $decoded[0]['firstname']);
         self::assertEquals('jane', $decoded[1]['firstname']);
     }
+
+    public function testBaresheetKeepsNumericStringsAndCanonicalNumbers()
+    {
+        $baresheet = new Baresheet();
+        $string = $baresheet->writeString([
+            ['quantity' => '42', 'count' => 42],
+        ]);
+
+        $decoded = iterator_to_array($baresheet->readString($string, assoc: true));
+        self::assertSame('42', $decoded[0]['quantity']);
+        self::assertSame('42', $decoded[0]['count']);
+    }
 }
